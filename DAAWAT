@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DAAWAT — Online Ordering</title>
+  <style>
+    :root{
+      --brand:#e63946; /* red */
+      --accent:#457b9d; /* blue */
+      --muted:#f1f1f1;
+      --card-bg:#ffffff;
+      --glass: rgba(255,255,255,0.6);
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#fff 0%, #f8f8fb 100%);color:#222}
+
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;background:var(--card-bg);box-shadow:0 6px 18px rgba(20,20,40,0.06);position:sticky;top:0;z-index:30}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:48px;height:48px;border-radius:10px;background:var(--brand);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px}
+    .title{font-weight:700;font-size:18px}
+
+    .controls{display:flex;align-items:center;gap:12px}
+    .search{padding:8px 12px;border-radius:8px;border:1px solid #e6e6e6;background:#fff;min-width:220px}
+
+    main{display:grid;grid-template-columns:1fr 360px;gap:24px;padding:28px;max-width:1200px;margin:0 auto}
+
+    /* Left column */
+    .hero{background:linear-gradient(90deg, rgba(69,123,157,0.08), rgba(230,57,70,0.03));padding:18px;border-radius:12px;margin-bottom:18px}
+    .filters{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{padding:8px 12px;border-radius:999px;background:var(--muted);cursor:pointer;border:0}
+    .chip.active{background:var(--brand);color:#fff}
+
+    .menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+    .card{background:var(--card-bg);border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(20,20,40,0.04);display:flex;flex-direction:column}
+    .card img{width:100%;height:140px;object-fit:cover;border-radius:10px;margin-bottom:8px}
+    .card h4{margin:0 0 4px 0;font-size:16px}
+    .card .desc{font-size:13px;color:#555;margin-bottom:8px}
+    .card .meta{display:flex;justify-content:space-between;align-items:center}
+    .price{font-weight:700}
+    .btn{background:var(--accent);color:white;padding:8px 10px;border-radius:8px;border:0;cursor:pointer}
+    .btn.secondary{background:#e9e9ef;color:#222}
+
+    /* Right column - cart */
+    .cart{position:relative;background:linear-gradient(180deg,#ffffff, #fbfbff);padding:16px;border-radius:12px;height:fit-content;box-shadow:0 6px 26px rgba(20,20,40,0.06)}
+    .cart h3{margin:0 0 12px 0}
+    .cart-list{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;padding-right:6px}
+    .cart-item{display:flex;gap:8px;align-items:center}
+    .cart-thumb{width:64px;height:52px;border-radius:8px;object-fit:cover}
+    .qty{display:flex;align-items:center;gap:6px}
+    .small{font-size:13px;color:#666}
+
+    .totals{display:flex;justify-content:space-between;margin-top:10px;font-weight:700}
+    .checkout{margin-top:12px;display:flex;gap:8px}
+
+    footer{padding:18px;text-align:center;color:#666;font-size:13px}
+
+    /* Modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:none;align-items:center;justify-content:center}
+    .modal{background:var(--card-bg);padding:18px;border-radius:12px;width:92%;max-width:760px}
+
+    /* Responsive */
+    @media (max-width:940px){main{grid-template-columns:1fr; padding:16px} .cart{order:2;margin-top:16px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">D</div>
+      <div>
+        <div class="title">DAAWAT</div>
+        <div class="small">Delicious food, fast delivery</div>
+      </div>
+    </div>
+    <div class="controls">
+      <input id="search" class="search" placeholder="Search dishes or ingredients..." />
+      <button id="open-cart" class="btn">Cart (<span id="cart-count">0</span>)</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="hero">
+        <h2>Order from DAAWAT</h2>
+        <p class="small">Browse our curated menu and order in a few clicks.</p>
+        <div style="margin-top:12px" class="filters" id="categories"></div>
+      </div>
+
+      <div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+        <div class="small" id="results-count">Showing 0 items</div>
+        <div>
+          <select id="sort" class="chip">
+            <option value="popular">Sort: Popular</option>
+            <option value="price-asc">Price: Low → High</option>
+            <option value="price-desc">Price: High → Low</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="menu-grid" id="menu"></div>
+    </section>
+
+    <aside>
+      <div class="cart" id="cart">
+        <h3>Your Order</h3>
+        <div class="cart-list" id="cart-list">
+          <!-- items -->
+        </div>
+        <div class="totals"><span>Subtotal</span><span id="subtotal">₹0</span></div>
+        <div class="totals"><span>Delivery</span><span id="delivery">₹0</span></div>
+        <div class="totals"><span>Total</span><span id="total">₹0</span></div>
+        <div class="checkout">
+          <button id="checkout-btn" class="btn" style="flex:1">Checkout</button>
+          <button id="clear-cart" class="btn secondary">Clear</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>Made with ❤️ by DAAWAT • Demo app — not a real restaurant</footer>
+
+  <!-- Item modal & Checkout modal -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal" id="modal">
+      <!-- dynamic -->
+    </div>
+  </div>
+
+  <script>
+    // Sample menu data
+    const MENU = [
+      {id:1,name:'Margherita Pizza',desc:'Classic cheese & tomato',category:'Pizza',price:249,img:'https://images.unsplash.com/photo-1601924638867-3ec6c9f89411?auto=format&fit=crop&w=800&q=60'},
+      {id:2,name:'Pepperoni Pizza',desc:'Spicy pepperoni & cheese',category:'Pizza',price:349,img:'https://images.unsplash.com/photo-1542281286-9e0a16bb7366?auto=format&fit=crop&w=800&q=60'},
+      {id:3,name:'Paneer Butter Masala',desc:'Creamy paneer curry with spices',category:'Curry',price:199,img:'https://images.unsplash.com/photo-1606312617929-8f5d6a2a83b8?auto=format&fit=crop&w=800&q=60'},
+      {id:4,name:'Butter Naan (2 pcs)',desc:'Soft tandoori naan bread',category:'Bread',price:59,img:'https://images.unsplash.com/photo-1604908176938-5b9f3b8a9b0f?auto=format&fit=crop&w=800&q=60'},
+      {id:5,name:'Veg Burger',desc:'Crispy patty with lettuce & sauce',category:'Burgers',price:129,img:'https://images.unsplash.com/photo-1599785209707-5a8696a2a2d2?auto=format&fit=crop&w=800&q=60'},
+      {id:6,name:'Grilled Chicken',desc:'Tender grilled chicken with herbs',category:'Mains',price:299,img:'https://images.unsplash.com/photo-1604908176943-6f6b3b8a2a1f?auto=format&fit=crop&w=800&q=60'},
+      {id:7,name:'Choco Lava Cake',desc:'Warm chocolate molten cake',category:'Dessert',price:99,img:'https://images.unsplash.com/photo-1601996202417-cb1b9d4a6a3f?auto=format&fit=crop&w=800&q=60'},
+      {id:8,name:'French Fries',desc:'Crispy salted fries',category:'Sides',price:79,img:'https://images.unsplash.com/photo-1585238342027-0f3afa6b0f5b?auto=format&fit=crop&w=800&q=60'}
+    ];
+
+    // State
+    let categories = ['All',...Array.from(new Set(MENU.map(m=>m.category)))];
+    let activeCategory='All';
+    let cart = JSON.parse(localStorage.getItem('daawat_cart')||'{}');
+
+    // Helpers
+    const $ = (sel)=> document.querySelector(sel);
+    const $$ = (sel)=> document.querySelectorAll(sel);
+
+    function formatINR(n){return '₹'+Number(n).toFixed(0)}
+
+    // Render categories
+    function renderCategories(){
+      const cwrap = document.getElementById('categories'); cwrap.innerHTML='';
+      categories.forEach(cat=>{
+        const b=document.createElement('button');b.className='chip'+(cat===activeCategory?' active':'');b.textContent=cat;b.onclick=()=>{activeCategory=cat;renderMenu();renderCategories()};cwrap.appendChild(b);
+      })
+    }
+
+    // Render menu
+    function renderMenu(){
+      const menuEl=document.getElementById('menu');menuEl.innerHTML='';
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      let list = MENU.filter(m => (activeCategory==='All' || m.category===activeCategory) && (m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q)));
+
+      // sort
+      const sort = document.getElementById('sort').value;
+      if(sort==='price-asc') list.sort((a,b)=>a.price-b.price);
+      if(sort==='price-desc') list.sort((a,b)=>b.price-a.price);
+
+      document.getElementById('results-count').textContent = `Showing ${list.length} items`;
+
+      list.forEach(item=>{
+        const c=document.createElement('div');c.className='card';
+        c.innerHTML = `
+          <img src="${item.img}" alt="${item.name}" loading="lazy" />
+          <h4>${item.name}</h4>
+          <div class="desc">${item.desc}</div>
+          <div class="meta">
+            <div class="price">${formatINR(item.price)}</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn secondary" onclick='openItem(${item.id})'>View</button>
+              <button class="btn" onclick='addToCart(${item.id})'>Add</button>
+            </div>
+          </div>
+        `;
+        menuEl.appendChild(c);
+      })
+    }
+
+    // Cart helpers
+    function saveCart(){localStorage.setItem('daawat_cart', JSON.stringify(cart)); renderCart();}
+    function getCartCount(){return Object.values(cart).reduce((s,i)=>s+i.qty,0)}
+
+    function addToCart(id){
+      const item = MENU.find(m=>m.id===id);
+      if(!item) return;
+      if(cart[id]) cart[id].qty+=1; else cart[id]={...item,qty:1};
+      saveCart();
+      flash(`Added ${item.name} to cart`);
+    }
+
+    function changeQty(id,delta){ if(!cart[id]) return; cart[id].qty += delta; if(cart[id].qty<=0) delete cart[id]; saveCart(); }
+    function removeFromCart(id){ delete cart[id]; saveCart(); }
+    function clearCart(){ cart={}; saveCart(); }
+
+    function computeTotals(){
+      const subtotal = Object.values(cart).reduce((s,i)=>s + i.price * i.qty,0);
+      const delivery = subtotal>0 && subtotal<500 ? 40 : (subtotal===0?0:0); // free delivery over ₹500
+      const total = subtotal + delivery;
+      return {subtotal,delivery,total};
+    }
+
+    function renderCart(){
+      const list = document.getElementById('cart-list'); list.innerHTML='';
+      const countEl = document.getElementById('cart-count'); countEl.textContent = getCartCount();
+
+      if(Object.keys(cart).length===0){ list.innerHTML = '<div class="small">Your cart is empty. Add something tasty!</div>'; }
+      else{
+        Object.values(cart).forEach(it =>{
+          const div = document.createElement('div'); div.className='cart-item';
+          div.innerHTML = `
+            <img class="cart-thumb" src="${it.img}" alt="${it.name}" />
+            <div style="flex:1">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div><strong>${it.name}</strong><div class="small">${formatINR(it.price)} · ${it.category}</div></div>
+                <div class="qty">
+                  <button class="chip" onclick='changeQty(${it.id},-1)'>-</button>
+                  <div class="small">${it.qty}</div>
+                  <button class="chip" onclick='changeQty(${it.id},1)'>+</button>
+                </div>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div class="small">${formatINR(it.price*it.qty)}</div>
+              <button class="chip" onclick='removeFromCart(${it.id})'>Remove</button>
+            </div>
+          `;
+          list.appendChild(div);
+        })
+      }
+
+      const totals = computeTotals();
+      document.getElementById('subtotal').textContent = formatINR(totals.subtotal);
+      document.getElementById('delivery').textContent = totals.delivery===0? 'Free' : formatINR(totals.delivery);
+      document.getElementById('total').textContent = formatINR(totals.total);
+
+      // side cart visibility on small screens
+      document.getElementById('open-cart').textContent = `Cart (${getCartCount()})`;
+    }
+
+    // Modal for item details and checkout
+    function openItem(id){
+      const item = MENU.find(m=>m.id===id); if(!item) return;
+      const md = document.getElementById('modal');
+      md.innerHTML = `
+        <div style="display:flex;gap:14px;align-items:flex-start">
+          <img src="${item.img}" style="width:220px;height:150px;object-fit:cover;border-radius:10px" />
+          <div style="flex:1">
+            <h3>${item.name}</h3>
+            <div class="small">${item.category} · ${formatINR(item.price)}</div>
+            <p style="margin-top:8px">${item.desc}</p>
+            <div style="margin-top:12px;display:flex;gap:8px">
+              <button class="btn" onclick='addToCart(${item.id}); closeModal();'>Add to cart</button>
+              <button class="btn secondary" onclick='closeModal()'>Close</button>
+            </div>
+          </div>
+        </div>
+      `;
+      showModal();
+    }
+
+    function showModal(){ const b=document.getElementById('modal-backdrop'); b.style.display='flex'; }
+    function closeModal(){ const b=document.getElementById('modal-backdrop'); b.style.display='none'; }
+
+    // Simple checkout flow
+    function openCheckout(){
+      if(Object.keys(cart).length===0){ flash('Cart is empty! Add something first.'); return; }
+      const totals = computeTotals();
+      const md = document.getElementById('modal');
+      md.innerHTML = `
+        <h3>Checkout</h3>
+        <div class="small">Total: <strong>${formatINR(totals.total)}</strong></div>
+        <form id="checkout-form" style="margin-top:12px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <input id="name" placeholder="Full name" required style="padding:10px;border-radius:8px;border:1px solid #eee" />
+            <input id="phone" placeholder="Phone" required style="padding:10px;border-radius:8px;border:1px solid #eee" />
+            <input id="address" placeholder="Delivery address" style="grid-column:1/3;padding:10px;border-radius:8px;border:1px solid #eee" />
+            <select id="pay" style="padding:10px;border-radius:8px;border:1px solid #eee">
+              <option>Cash on delivery</option>
+              <option>UPI</option>
+              <option>Card on delivery</option>
+            </select>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button class="btn" type="submit">Place order</button>
+            <button type="button" class="btn secondary" onclick='closeModal()'>Cancel</button>
+          </div>
+        </form>
+      `;
+      showModal();
+      document.getElementById('checkout-form').onsubmit = function(e){ e.preventDefault(); placeOrder(); }
+    }
+
+    function placeOrder(){
+      const name = document.getElementById('name').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      if(!name || !phone){ flash('Please provide name and phone'); return; }
+      const totals = computeTotals();
+      const order = {id:Date.now(), name, phone, items:Object.values(cart), totals, created:new Date().toISOString()};
+
+      // This is a demo. In a real app you'd send this to a server.
+      console.log('ORDER',order);
+      // Create a download of the receipt
+      const blob = new Blob([JSON.stringify(order,null,2)],{type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download = `daawat-order-${order.id}.json`; a.click(); URL.revokeObjectURL(url);
+
+      closeModal();
+      clearCart();
+      flash('Order placed! Downloaded receipt (demo)');
+    }
+
+    // Micro UX: flash messages
+    function flash(msg,tm=1800){
+      const el = document.createElement('div'); el.style.position='fixed'; el.style.right='18px'; el.style.bottom='18px'; el.style.padding='12px 16px'; el.style.background='rgba(0,0,0,0.75)'; el.style.color='#fff'; el.style.borderRadius='10px'; el.style.zIndex=9999; el.textContent=msg; document.body.appendChild(el);
+      setTimeout(()=>el.remove(),tm);
+    }
+
+    // Wire events
+    document.getElementById('search').addEventListener('input', ()=>renderMenu());
+    document.getElementById('sort').addEventListener('change', ()=>renderMenu());
+    document.getElementById('open-cart').addEventListener('click', ()=>{ window.scrollTo({top:0,behavior:'smooth'}); flash('Open the cart on the right — or scroll down on mobile'); });
+    document.getElementById('clear-cart').addEventListener('click', ()=>{ if(confirm('Clear the cart?')) clearCart(); });
+    document.getElementById('checkout-btn').addEventListener('click', ()=>openCheckout());
+    document.getElementById('modal-backdrop').addEventListener('click', (e)=>{ if(e.target.id==='modal-backdrop') closeModal(); });
+
+    // Expose some functions to inline handlers
+    window.addToCart = addToCart; window.openItem = openItem; window.changeQty = changeQty; window.removeFromCart = removeFromCart; window.closeModal = closeModal;
+
+    // Init
+    renderCategories(); renderMenu(); renderCart();
+  </script>
+</body>
+</html>
